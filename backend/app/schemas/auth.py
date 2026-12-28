@@ -1,0 +1,44 @@
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr
+)
+
+from backend.app.models.enums import UserRole
+
+
+class UserCreate(BaseModel):
+
+    email: EmailStr
+
+    password: SecretStr = Field(
+        min_length=15,
+        max_length=128
+    )
+
+    role: UserRole
+
+
+class UserPublic(BaseModel):
+
+    id: UUID
+    email: EmailStr
+    role: UserRole
+    is_active: bool
+    created_at: datetime
+
+    model_config = ConfigDict(
+        from_attributes=True
+    )
+
+
+class Token(BaseModel):
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
