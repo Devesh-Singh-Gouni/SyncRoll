@@ -10,6 +10,8 @@ from backend.app.core.security import (
     verify_password,
     DUMMY_HASH
 )
+from backend.app.core.exceptions import InvalidOperationError
+from backend.app.services.common import add_audit_log
 
 
 class DuplicateUserError(Exception):
@@ -87,3 +89,26 @@ def authenticate_user(
         return None
 
     return user
+
+
+def change_password(
+    db: Session,
+    user: User,
+    current_password: str,
+    new_password: str
+) -> None:
+
+    if not verify_password(current_password, user.password_hash):
+        raise InvalidOperationError("Current password is not correct")
+
+    user.password_hash = hash_password(new_password)
+
+    add_audit_log(
+        db,
+        user,
+        action="user.password_changed",
+        entity_type="user",
+        entity_id=user.id
+    )
+
+    db.commit()

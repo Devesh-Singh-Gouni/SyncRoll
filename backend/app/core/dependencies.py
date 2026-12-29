@@ -40,18 +40,40 @@ def get_current_user(
     return user
 
 
-def require_admin(
-    current_user: Annotated[
-        User,
-        Depends(get_current_user)
-    ]
-) -> User:
+def require_roles(*allowed_roles: UserRole, detail: str):
 
-    if current_user.role != UserRole.ADMIN:
+    def check_role(
+        current_user: Annotated[User, Depends(get_current_user)]
+    ) -> User:
 
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Administrator access required"
-        )
+        if current_user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=detail
+            )
 
-    return current_user
+        return current_user
+
+    return check_role
+
+
+require_admin = require_roles(
+    UserRole.ADMIN,
+    detail="Administrator access required"
+)
+
+require_faculty = require_roles(
+    UserRole.FACULTY,
+    detail="Faculty access required"
+)
+
+require_student = require_roles(
+    UserRole.STUDENT,
+    detail="Student access required"
+)
+
+require_staff = require_roles(
+    UserRole.ADMIN,
+    UserRole.FACULTY,
+    detail="Administrator or faculty access required"
+)

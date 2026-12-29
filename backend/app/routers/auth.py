@@ -4,6 +4,7 @@ from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
+    Request,
     status
 )
 
@@ -16,6 +17,7 @@ from backend.app.database.session import get_db
 from backend.app.models.identity import User
 
 from backend.app.schemas.auth import (
+    PasswordChange,
     UserCreate,
     UserPublic,
     Token
@@ -23,9 +25,12 @@ from backend.app.schemas.auth import (
 
 from backend.app.services.auth import (
     authenticate_user,
+    change_password,
     create_user,
     DuplicateUserError
 )
+
+from backend.app.core.rate_limit import login_limiter
 
 from backend.app.core.security import create_access_token
 
@@ -68,12 +73,23 @@ def register(
     response_model=Token
 )
 def login(
+    request: Request,
     form_data: Annotated[
         OAuth2PasswordRequestForm,
         Depends()
     ],
     db: Annotated[Session, Depends(get_db)]
 ):
+
+    address = request.client.host if request.client else "unknown"
+    limit_key = f"{address}:{form_data.username.strip().lower()}"
+
+    if login_limiter.is_blocked(limit_key):
+
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed logins. Try again in 5 minutes"
+        )
 
     user = authenticate_user(
         db,
@@ -83,11 +99,15 @@ def login(
 
     if user is None:
 
+        login_limiter.add_failure(limit_key)
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"}
         )
+
+    login_limiter.reset(limit_key)
 
     access_token = create_access_token(user.id)
 
@@ -108,3 +128,21 @@ def read_current_user(
 ):
 
     return current_user
+
+
+@router.post(
+    "/change-password",
+    status_code=status.HTTP_204_NO_CONTENT
+)
+def update_password(
+    data: PasswordChange,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)]
+):
+
+    change_password(
+        db,
+        current_user,
+        data.current_password.get_secret_value(),
+        data.new_password.get_secret_value()
+    )
