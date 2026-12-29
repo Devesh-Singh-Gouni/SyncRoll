@@ -1,10 +1,13 @@
 from uuid import uuid4
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy import select
 
+from backend.app.core.config import settings
 from backend.app.models.enums import UserRole
 from backend.app.models.synchronization import AuditLog
+from backend.app.routers import auth as auth_router
 from backend.tests.conftest import TEST_PASSWORD
 
 
@@ -307,3 +310,35 @@ def test_change_password(client, auth, make_user):
         data={"username": user.email, "password": new_password}
     )
     assert login.status_code == 200
+
+
+# ---------- Public demo ----------
+
+def test_demo_login_is_off_by_default(client, monkeypatch):
+
+    monkeypatch.setattr(settings, "demo_password", None)
+
+    response = client.get("/api/v1/auth/demo")
+
+    assert response.json()["enabled"] is False
+    assert response.json()["password"] is None
+
+
+def test_demo_password_cannot_be_changed(client, auth, make_user, monkeypatch):
+
+    monkeypatch.setattr(settings, "demo_password", SecretStr(TEST_PASSWORD))
+
+    # Use another address, because your database may have the real demo.
+    user = make_user(UserRole.FACULTY)
+    monkeypatch.setattr(auth_router, "TEACHER_EMAIL", user.email)
+
+    response = client.post(
+        "/api/v1/auth/change-password",
+        headers=auth(user),
+        json={
+            "current_password": TEST_PASSWORD,
+            "new_password": "AnotherTestPassword456"
+        }
+    )
+
+    assert response.status_code == 400

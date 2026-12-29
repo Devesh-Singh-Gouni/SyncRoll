@@ -75,6 +75,10 @@ Open the app at http://127.0.0.1:8000/app/ and the API docs at http://127.0.0.1:
 
 To change the web app, keep `run_all.py` running and use `npm run dev` inside `web`. It shows changes at once, at http://localhost:5173/app/. Offline page loading only works in the built version.
 
+### Put it online
+
+`render.yaml` describes a free deployment on Render, with the database on Neon. One container runs the API, the worker and the simulated ERP (`backend/app/hosted.py`). Set `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `DEMO_PASSWORD` when Render asks. The demo password is shown to every visitor, so never reuse it.
+
 ### With Docker
 
 ```

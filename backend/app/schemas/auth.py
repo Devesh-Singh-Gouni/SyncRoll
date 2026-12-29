@@ -52,3 +52,11 @@ class Token(BaseModel):
 
     access_token: str
     token_type: Literal["bearer"] = "bearer"
+
+
+class DemoLogin(BaseModel):
+
+    enabled: bool
+    password: str | None = None
+    teacher_email: str | None = None
+    student_email: str | None = None
